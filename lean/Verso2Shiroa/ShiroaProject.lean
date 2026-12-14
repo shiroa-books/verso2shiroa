@@ -94,7 +94,35 @@ private structure ChapterEntry where
   relPath : String
   title : String
   isPrefix : Bool
+  indentLevel : Nat
+  splitRemaining : Nat
   part : Part Manual
+
+private partial def collectChapterEntries
+    (parts : Array (Part Manual)) (dirPrefix : String)
+    (indentLevel : Nat) (splitRemaining : Nat) : Array ChapterEntry := Id.run do
+  let mut acc : Array ChapterEntry := #[]
+  for (sub, idx) in parts.toList.zipIdx do
+    let num := idx + 1
+    let tagOrTitle := (sub.metadata.bind (·.tag)).getD sub.titleString
+    let slug := slugify tagOrTitle
+    let stem := s!"{dirPrefix}/{pad2 num}-{slug}"
+    let relPath := s!"{stem}.typ"
+    let isPrefix := match sub.metadata with
+      | some m => !m.number
+      | none => false
+    let childSplit := if splitRemaining > 0 then splitRemaining - 1 else 0
+    acc := acc.push {
+      relPath := relPath
+      title := sub.titleString
+      isPrefix := isPrefix
+      indentLevel := indentLevel
+      splitRemaining := childSplit
+      part := sub
+    }
+    if childSplit > 0 && !sub.subParts.isEmpty then
+      acc := acc ++ collectChapterEntries sub.subParts stem (indentLevel + 1) childSplit
+  return acc
 
 /-- Export a `Part Manual` document to a complete Shiroa Typst book project. -/
 def exportShiroaProject (config : ExportConfig) (doc : Part Manual) : IO Unit := do
@@ -129,33 +157,25 @@ def exportShiroaProject (config : ExportConfig) (doc : Part Manual) : IO Unit :=
       relPath := "chapters/00-preface.typ"
       title := "Preface"
       isPrefix := true
+      indentLevel := 0
+      splitRemaining := 0
       part := prefacePart
     }
 
-  for (sub, idx) in doc.subParts.toList.zipIdx do
-    let num := idx + 1
-    let tagOrTitle := (sub.metadata.bind (·.tag)).getD sub.titleString
-    let slug := slugify tagOrTitle
-    let relPath := s!"chapters/{pad2 num}-{slug}.typ"
-    let isPrefix := match sub.metadata with
-      | some m => !m.number
-      | none => false
-    entries := entries.push {
-      relPath := relPath
-      title := sub.titleString
-      isPrefix := isPrefix
-      part := sub
-    }
+  let depth := max 1 config.splitDepth
+  entries := entries ++ collectChapterEntries doc.subParts "chapters" 0 depth
 
   IO.FS.writeFile (templateDir / "page.typ") pageTemplateContent
 
   for entry in entries do
     let chapFile := config.outputDir / entry.relPath
+    if let some parentDir := chapFile.parent then
+      IO.FS.createDirAll parentDir
     let labelStr := match entry.part.metadata.bind (·.tag) with
       | some t => s!" <{slugify t}>"
       | none => ""
     let heading := s!"= {escapeTypstText entry.title}{labelStr}"
-    let body := renderPartBody ctxt entry.part (level := 2)
+    let body := renderPartBody ctxt entry.part (level := 2) (splitRemaining := entry.splitRemaining)
     let fileContent :=
       "#import \"/template/page.typ\": *\n" ++
       s!"#show: page.with(title: \"{escapeTypstString entry.title}\")\n\n" ++
@@ -175,10 +195,11 @@ def exportShiroaProject (config : ExportConfig) (doc : Part Manual) : IO Unit :=
 
   let summaryLines := entries.toList.map fun e =>
     let escapedTitle := escapeTypstText e.title
-    if e.isPrefix then
+    let pad := String.ofList (List.replicate (e.indentLevel * 2) ' ')
+    if e.isPrefix && e.indentLevel == 0 then
       s!"    #prefix-chapter(\"{e.relPath}\")[{escapedTitle}]"
     else
-      s!"    - #chapter(\"{e.relPath}\")[{escapedTitle}]"
+      s!"    {pad}- #chapter(\"{e.relPath}\")[{escapedTitle}]"
 
   let repoLine := match config.repository? with
     | some r => s!"  repository: \"{escapeTypstString r}\",\n"

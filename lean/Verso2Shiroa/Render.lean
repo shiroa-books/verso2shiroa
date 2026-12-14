@@ -244,21 +244,24 @@ where
     else
       (runBlockAdapters ctxt.adapters renderChildren container xs).getD (renderChildren xs)
 
-/-- Recursively render a `Part Manual` body (content + subParts as headings). -/
-partial def renderPartBody (ctxt : RenderContext) (part : Part Manual) (level : Nat := 2) : String :=
+/-- Recursively render a `Part Manual` body. When `splitRemaining > 0`, `subParts` are omitted because they are emitted as separate files. -/
+partial def renderPartBody (ctxt : RenderContext) (part : Part Manual) (level : Nat := 2) (splitRemaining : Nat := 0) : String :=
   let body := String.intercalate "\n\n" (part.content.toList.map (renderBlock ctxt) |>.filter (!·.isEmpty))
-  let subChunks := part.subParts.toList.map fun sub =>
-    let titleStr :=
-      let rendered := String.join (sub.title.toList.map (renderInline ctxt))
-      if rendered.isEmpty then escapeTypstText sub.titleString else rendered
-    let labelStr := match sub.metadata.bind (·.tag) with
-      | some t => s!" <{slugify t}>"
-      | none => ""
-    let eqs := repeatChar '=' (min level 6)
-    let subBody := renderPartBody ctxt sub (level + 1)
-    if subBody.isEmpty then s!"{eqs} {titleStr}{labelStr}"
-    else s!"{eqs} {titleStr}{labelStr}\n\n{subBody}"
-  let all := ([body] ++ subChunks).filter (!·.isEmpty)
-  String.intercalate "\n\n" all
+  if splitRemaining > 0 then
+    body
+  else
+    let subChunks := part.subParts.toList.map fun sub =>
+      let titleStr :=
+        let rendered := String.join (sub.title.toList.map (renderInline ctxt))
+        if rendered.isEmpty then escapeTypstText sub.titleString else rendered
+      let labelStr := match sub.metadata.bind (·.tag) with
+        | some t => s!" <{slugify t}>"
+        | none => ""
+      let eqs := repeatChar '=' (min level 6)
+      let subBody := renderPartBody ctxt sub (level + 1) 0
+      if subBody.isEmpty then s!"{eqs} {titleStr}{labelStr}"
+      else s!"{eqs} {titleStr}{labelStr}\n\n{subBody}"
+    let all := ([body] ++ subChunks).filter (!·.isEmpty)
+    String.intercalate "\n\n" all
 
 end Verso2Shiroa

@@ -6,14 +6,15 @@ private def printUsage : IO Unit := do
   IO.println "verso2shiroa - Convert Lean 4 Verso (VersoManual) projects to Shiroa Typst books"
   IO.println ""
   IO.println "Usage:"
-  IO.println "  verso2shiroa convert <book-dir> -o <output-dir> [--exe NAME] [--keep-state FILE] [--repository URL] [--title TITLE]"
-  IO.println "  verso2shiroa from-state <state.json> -o <output-dir> [--static DIR] [--repository URL] [--title TITLE]"
+  IO.println "  verso2shiroa convert <book-dir> -o <output-dir> [--depth N] [--exe NAME] [--keep-state FILE] [--repository URL] [--title TITLE]"
+  IO.println "  verso2shiroa from-state <state.json> -o <output-dir> [--depth N] [--static DIR] [--repository URL] [--title TITLE]"
 
 private structure CliOpts where
   outputDir? : Option System.FilePath := none
   exeName? : Option String := none
   keepState? : Option System.FilePath := none
   staticDir? : Option System.FilePath := none
+  splitDepth : Nat := 2
   repository? : Option String := none
   title? : Option String := none
   positionals : Array String := #[]
@@ -29,6 +30,10 @@ private partial def parseOpts (args : List String) (opts : CliOpts := {}) : Exce
     parseOpts rest { opts with keepState? := some v }
   | "--static" :: v :: rest =>
     parseOpts rest { opts with staticDir? := some v }
+  | "--depth" :: nStr :: rest =>
+    match nStr.toNat? with
+    | some n => parseOpts rest { opts with splitDepth := n }
+    | none => .error s!"Invalid --depth value: {nStr}"
   | "--repository" :: v :: rest =>
     parseOpts rest { opts with repository? := some v }
   | "--title" :: v :: rest =>
@@ -62,6 +67,7 @@ def main (args : List String) : IO UInt32 := do
       let doc ← loadStateResilient inputArg
       exportShiroaProject {
         outputDir := outputDir
+        splitDepth := opts.splitDepth
         repository? := opts.repository?
         titleOverride? := opts.title?
         staticDir? := opts.staticDir?
@@ -90,6 +96,7 @@ def main (args : List String) : IO UInt32 := do
       let staticDir? := if ← staticCandidate.isDir then some staticCandidate else none
       exportShiroaProject {
         outputDir := outputDir
+        splitDepth := opts.splitDepth
         repository? := opts.repository?
         titleOverride? := opts.title?
         staticDir? := staticDir?

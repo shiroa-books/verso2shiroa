@@ -4,7 +4,7 @@ namespace Verso2Shiroa
 structure ExportConfig where
   outputDir : System.FilePath
   /-- How many levels of `Part` to split into separate `.typ` chapter files (1 = one file per top-level chapter). -/
-  splitDepth : Nat := 1
+  splitDepth : Nat := 2
   /-- Optional source repository URL for `#book-meta`. -/
   repository? : Option String := none
   /-- Optional book title override. -/
