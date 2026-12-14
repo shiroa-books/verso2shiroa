@@ -100,7 +100,7 @@ where
           if targetFile == ctxt.currentFile then
             s!"#link(<{lbl}>)[{fallback}]"
           else
-            s!"#link(\"/{escapeTypstString targetFile}\")[{fallback}]"
+            s!"#cross-link(\"/{escapeTypstString targetFile}\")[{fallback}]"
         else
           fallback
       | .error _ => fallback

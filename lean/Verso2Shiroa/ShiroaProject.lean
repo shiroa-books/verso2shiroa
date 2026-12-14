@@ -179,7 +179,7 @@ def exportShiroaProject (config : ExportConfig) (doc : Part Manual) : IO Unit :=
     let body := renderPartBody ctxt entry.part (level := 2) (splitRemaining := entry.splitRemaining)
     let chapterArg := if entry.indentLevel == 0 then ", is-chapter: true" else ""
     let fileContent :=
-      "#import \"/book.typ\": book-page, lean-output, example-file, callout\n" ++
+      "#import \"/book.typ\": book-page, cross-link, lean-output, example-file, callout\n" ++
       s!"#show: book-page.with(title: \"{escapeTypstString displayTitle}\"{chapterArg})\n\n" ++
       anchorLine ++
       s!"{body}\n"
@@ -230,7 +230,8 @@ def exportShiroaProject (config : ExportConfig) (doc : Part Manual) : IO Unit :=
     "// re-export page template and helpers\n" ++
     "#import \"/templates/page.typ\": project\n" ++
     "#import \"/templates/helpers.typ\": lean-output, example-file, callout\n" ++
-    "#let book-page = project\n"
+    "#let book-page = project\n" ++
+    "#let cross-link = cross-link\n"
   IO.FS.writeFile (config.outputDir / "book.typ") bookTyp
   IO.println s!"[verso2shiroa] Wrote {entries.size} chapters + book.typ to {config.outputDir}"
 

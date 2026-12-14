@@ -70,11 +70,11 @@
 .content-panel + .content-panel {
   border-top: none;
 }
-.content-panel:first-of-type {
-  padding-bottom: 0.75rem;
+.content-panel:has(h1) {
+  padding-bottom: 0.5rem;
 }
-.content-panel:first-of-type + .content-panel {
-  padding-top: 0.75rem;
+.content-panel:has(h1) + .content-panel {
+  padding-top: 0.5rem;
 }
 .lean-output {
   margin: 0.75rem 0;

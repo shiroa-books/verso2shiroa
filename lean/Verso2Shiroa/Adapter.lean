@@ -101,6 +101,7 @@ def latexMathToTypst (s : String) : String := Id.run do
     ("\\cdot", "dot"), ("\\cdots", "..."),
     ("\\ldots", "..."), ("\\dots", "..."),
     ("\\land", "and"), ("\\lor", "or"), ("\\neg", "not"),
+    ("\\ast", "ast"),
     ("\\mid", "|"),
     ("\\ ", " ")
   ]
