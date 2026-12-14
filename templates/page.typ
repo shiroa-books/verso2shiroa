@@ -131,6 +131,10 @@
   font-weight: 700;
   margin-bottom: 0.25rem;
 }
+.footnote-inline {
+  font-size: 0.88em;
+  color: #6b7280;
+}
 .site-title {
   font-size: 1.2rem;
   font-weight: 600;
@@ -236,6 +240,11 @@
 
   // Main body.
   set par(justify: true)
+  show footnote: it => if is-html-target {
+    html.elem("span", attrs: (class: "footnote-inline"))[ (#it.body)]
+  } else {
+    it
+  }
 
   plain-body
 }

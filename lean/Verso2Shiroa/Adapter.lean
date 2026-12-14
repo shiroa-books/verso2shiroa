@@ -101,7 +101,13 @@ def latexMathToTypst (s : String) : String := Id.run do
     ("\\cdot", "dot"), ("\\cdots", "..."),
     ("\\ldots", "..."), ("\\dots", "..."),
     ("\\land", "and"), ("\\lor", "or"), ("\\neg", "not"),
-    ("\\ast", "ast"),
+    ("\\ast", "ast"), ("\\vdash", "tack.r"), ("\\models", "tack.r.double"),
+    ("\\alpha", "alpha"), ("\\beta", "beta"), ("\\gamma", "gamma"),
+    ("\\delta", "delta"), ("\\epsilon", "epsilon"), ("\\lambda", "lambda"),
+    ("\\mu", "mu"), ("\\pi", "pi"), ("\\rho", "rho"),
+    ("\\sigma", "sigma"), ("\\tau", "tau"), ("\\phi", "phi"),
+    ("\\psi", "psi"), ("\\omega", "omega"),
+    ("\\Gamma", "Gamma"), ("\\Delta", "Delta"), ("\\Sigma", "Sigma"), ("\\Omega", "Omega"),
     ("\\mid", "|"),
     ("\\ ", " ")
   ]
@@ -120,6 +126,40 @@ def latexMathToTypst (s : String) : String := Id.run do
     let rows := (body.splitOn "\\\\").map (·.trimAscii.toString) |>.filter (!·.isEmpty)
     let typBody := String.intercalate ",\n" rows
     out := s!"{head}cases(\n{typBody}\n){after}"
+  -- Convert \frac{a}{b} -> frac(a, b)
+  while true do
+    let parts := out.splitOn "\\frac{"
+    if parts.length <= 1 then break
+    let head := parts[0]!
+    let tail := String.intercalate "\\frac{" parts.tail!
+    let extractBrace (s : String) : Option (String × String) := Id.run do
+      let mut depth : Nat := 1
+      let mut inner := ""
+      let mut restChars : List Char := []
+      let mut done := false
+      for c in s.toList do
+        if done then
+          restChars := restChars ++ [c]
+        else if c == '{' then
+          depth := depth + 1
+          inner := inner.push c
+        else if c == '}' then
+          depth := depth - 1
+          if depth == 0 then done := true
+          else inner := inner.push c
+        else
+          inner := inner.push c
+      if done then some (inner, String.ofList restChars) else none
+    match extractBrace tail with
+    | none => break
+    | some (num, afterNum) =>
+      if afterNum.startsWith "{" then
+        match extractBrace (afterNum.drop 1).toString with
+        | none => break
+        | some (den, afterDen) =>
+          out := s!"{head}frac({num}, {den}){afterDen}"
+      else
+        break
   -- Convert \mathrm{...}, \text{...}, \mathtt{...} -> "..."
   for mac in ["\\mathrm{", "\\text{", "\\mathtt{"] do
     while true do
