@@ -13,7 +13,8 @@ open SubVerso.Highlighting
 /-- Context passed down during Typst rendering. -/
 structure RenderContext where
   config : ExportConfig
-  tagToLabel : Std.HashMap String String := {}
+  currentFile : String := ""
+  tagToTarget : Std.HashMap String (String × String) := {}
   adapters : List Adapter := []
 
 private def repeatChar (c : Char) (n : Nat) : String :=
@@ -65,8 +66,8 @@ partial def renderInline (ctxt : RenderContext) : Inline Manual → String
   | .emph xs => s!"_{String.join (xs.toList.map (renderInline ctxt))}_"
   | .bold xs => s!"*{String.join (xs.toList.map (renderInline ctxt))}*"
   | .code s => inlineCode s
-  | .math .inline s => s!"${s.trimAscii.toString}$"
-  | .math .display s => s!"\n$ {s.trimAscii.toString} $\n"
+  | .math .inline s => s!"${latexMathToTypst s}$"
+  | .math .display s => s!"\n$ {latexMathToTypst s} $\n"
   | .linebreak _ => " "
   | .link xs url =>
     let label := String.join (xs.toList.map (renderInline ctxt))
@@ -95,8 +96,11 @@ where
           match info.resolvedDestination with
           | some dest => s!"#link(\"{escapeTypstString dest.link}\")[{fallback}]"
           | none => fallback
-        else if let some lbl := ctxt.tagToLabel[info.canonicalName]? then
-          s!"#link(<{lbl}>)[{fallback}]"
+        else if let some (targetFile, lbl) := ctxt.tagToTarget[info.canonicalName]? then
+          if targetFile == ctxt.currentFile then
+            s!"#link(<{lbl}>)[{fallback}]"
+          else
+            s!"#link(\"/{escapeTypstString targetFile}\")[{fallback}]"
         else
           fallback
       | .error _ => fallback

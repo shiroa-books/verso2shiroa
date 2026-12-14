@@ -81,6 +81,82 @@ def inlineCode (code : String) : String :=
   else
     s!"`{code}`"
 
+/-- Lightweight LaTeX-to-Typst math translator for common Verso math expressions. -/
+def latexMathToTypst (s : String) : String := Id.run do
+  let mut out := s.trimAscii.toString
+  -- Replace common LaTeX commands
+  let pairs : List (String × String) := [
+    ("\\left|", "|"), ("\\right|", "|"),
+    ("\\left(", "("), ("\\right)", ")"),
+    ("\\left[", "["), ("\\right]", "]"),
+    ("\\left\\{", "\\{"), ("\\right\\}", "\\}"),
+    ("\\rightarrow", "->"), ("\\to", "->"),
+    ("\\mapsto", "|->"),
+    ("\\times", "times"),
+    ("\\leq", "<="), ("\\le", "<="),
+    ("\\geq", ">="), ("\\ge", ">="),
+    ("\\neq", "!="), ("\\ne", "!="),
+    ("\\forall", "forall"), ("\\exists", "exists"),
+    ("\\notin", "in.not"), ("\\in", "in"),
+    ("\\cdot", "dot"), ("\\cdots", "..."),
+    ("\\ldots", "..."), ("\\dots", "..."),
+    ("\\land", "and"), ("\\lor", "or"), ("\\neg", "not"),
+    ("\\mid", "|"),
+    ("\\ ", " ")
+  ]
+  for (pat, rep) in pairs do
+    out := out.replace pat rep
+  -- Convert \begin{cases} ... \end{cases} -> cases(...)
+  while true do
+    let parts := out.splitOn "\\begin{cases}"
+    if parts.length <= 1 then break
+    let head := parts[0]!
+    let tail := String.intercalate "\\begin{cases}" parts.tail!
+    let endParts := tail.splitOn "\\end{cases}"
+    if endParts.length <= 1 then break
+    let body := endParts[0]!
+    let after := String.intercalate "\\end{cases}" endParts.tail!
+    let rows := (body.splitOn "\\\\").map (·.trimAscii.toString) |>.filter (!·.isEmpty)
+    let typBody := String.intercalate ",\n" rows
+    out := s!"{head}cases(\n{typBody}\n){after}"
+  -- Convert \mathrm{...}, \text{...}, \mathtt{...} -> "..."
+  for mac in ["\\mathrm{", "\\text{", "\\mathtt{"] do
+    while true do
+      let parts := out.splitOn mac
+      if parts.length <= 1 then break
+      let head := parts[0]!
+      let tail := String.intercalate mac parts.tail!
+      let inner := (tail.takeWhile (· != '}')).toString
+      let after := (tail.drop (inner.length + 1)).toString
+      out := s!"{head}\"{inner}\"{after}"
+  -- Convert ^{...} and _{...} to ^(...) and _(...)
+  for op in ["^{", "_{"] do
+    let typOp := if op == "^{" then "^(" else "_("
+    while true do
+      let parts := out.splitOn op
+      if parts.length <= 1 then break
+      let head := parts[0]!
+      let tail := String.intercalate op parts.tail!
+      let mut depth : Nat := 1
+      let mut inner := ""
+      let mut restChars : List Char := []
+      let mut done := false
+      for c in tail.toList do
+        if done then
+          restChars := restChars ++ [c]
+        else if c == '{' then
+          depth := depth + 1
+          inner := inner.push c
+        else if c == '}' then
+          depth := depth - 1
+          if depth == 0 then done := true
+          else inner := inner.push c
+        else
+          inner := inner.push c
+      let after := String.ofList restChars
+      out := s!"{head}{typOp}{inner}){after}"
+  return out
+
 /-- Extract plain Lean source code from a `Highlighted` JSON payload `(cfg, hls, defines)`, `Array Highlighted`, or `Highlighted`. -/
 def extractHighlightedCode (data : Json) : Option String :=
   match data with
