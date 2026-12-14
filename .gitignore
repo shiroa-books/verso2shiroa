@@ -1,0 +1,8 @@
+# Lean 4 / Lake
+.lake/
+build/
+
+# Generated / temporary outputs
+out/
+.DS_Store
+*.swp
